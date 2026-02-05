@@ -1,0 +1,89 @@
+@baseUrl = http://localhost:3001
+@token = YOUR_SUPABASE_ACCESS_TOKEN
+
+### Generate itinerary
+POST {{baseUrl}}/api/itineraries/generate
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "destination": "Lisboa, Portugal",
+  "days": 3,
+  "budget_level": "mid",
+  "travel_style": "culture",
+  "pace": "balanced",
+  "companions": "couple",
+  "season": "spring",
+  "preferences": ["historia", "gastronomia"]
+}
+
+### List itineraries
+GET {{baseUrl}}/api/itineraries?limit=10&offset=0
+Authorization: Bearer {{token}}
+
+### Get itinerary by id
+GET {{baseUrl}}/api/itineraries/{{itinerary_id}}
+Authorization: Bearer {{token}}
+
+### Favorite itinerary
+POST {{baseUrl}}/api/itineraries/{{itinerary_id}}/favorite
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "is_favorite": true }
+
+### Duplicate itinerary
+POST {{baseUrl}}/api/itineraries/{{itinerary_id}}/duplicate
+Authorization: Bearer {{token}}
+
+### Feedback
+POST {{baseUrl}}/api/itineraries/{{itinerary_id}}/feedback
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "rating": "up" }
+
+### ORS route
+POST {{baseUrl}}/api/route
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "profile": "driving-car",
+  "stops": [
+    { "lat": -25.43, "lng": -49.27 },
+    { "lat": -25.44, "lng": -49.28 }
+  ]
+}
+
+### ORS optimize
+POST {{baseUrl}}/api/optimize
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "profile": "driving-car",
+  "stops": [
+    { "lat": -25.43, "lng": -49.27 },
+    { "lat": -25.44, "lng": -49.28 },
+    { "lat": -25.45, "lng": -49.26 }
+  ]
+}
+
+### Trip suggestions
+POST {{baseUrl}}/api/trip-suggestions
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "budget_level": "mid",
+  "travel_style": "culture",
+  "pace": "balanced",
+  "companions": "friends",
+  "season": "autumn",
+  "preferences": ["arte", "gastronomia"]
+}
+
+### Gamification
+GET {{baseUrl}}/api/gamification
+Authorization: Bearer {{token}}

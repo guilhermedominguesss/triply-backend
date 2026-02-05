@@ -1,0 +1,22 @@
+{
+  "name": "roamly-api",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "dev": "node src/index.js",
+    "test": "node --test",
+    "ingest:knowledge": "node scripts/ingest_knowledge.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.91.0",
+    "cors": "^2.8.6",
+    "dotenv": "^17.2.3",
+    "express": "^5.2.1",
+    "maplibre-gl": "^5.17.0",
+    "openai": "^6.16.0"
+  },
+  "devDependencies": {
+    "supertest": "^7.1.4"
+  }
+}
