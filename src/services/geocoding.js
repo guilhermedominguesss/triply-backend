@@ -51,7 +51,7 @@ const normalizeLanguage = (lang) => {
   return allowed.has(short) ? short : null;
 };
 
-export async function geocodePlace(query, options = {}) {
+const fetchGeocode = async (query, options = {}) => {
   const apiKey = process.env.MAPTILER_API_KEY;
   if (!apiKey) throw new Error("MAPTILER_API_KEY nao definida no backend");
 
@@ -64,6 +64,8 @@ export async function geocodePlace(query, options = {}) {
     options.proximity || "",
     options.bbox || "",
     options.language || "",
+    options.types || "",
+    options.limit || "",
   ].join("|");
   const cached = getCache(cacheKey);
   if (cached) return cached;
@@ -75,7 +77,7 @@ export async function geocodePlace(query, options = {}) {
 
   const url = new URL(`https://api.maptiler.com/geocoding/${encodeURIComponent(safeQuery)}.json`);
   url.searchParams.set("key", apiKey);
-  url.searchParams.set("limit", "1");
+  url.searchParams.set("limit", String(options.limit || 1));
   const normalizedLang = normalizeLanguage(options.language);
   if (normalizedLang) url.searchParams.set("language", normalizedLang);
   if (options.proximity) url.searchParams.set("proximity", options.proximity);
@@ -92,20 +94,38 @@ export async function geocodePlace(query, options = {}) {
   }
 
   const data = await r.json();
-  const feature = data?.features?.[0];
+  const features = Array.isArray(data?.features) ? data.features : [];
+  setCache(cacheKey, features);
+  return features;
+};
+
+export async function geocodePlace(query, options = {}) {
+  const features = await fetchGeocode(query, { ...options, limit: 1 });
+  const feature = features?.[0];
   if (!feature?.geometry?.coordinates) {
-    setCache(cacheKey, null);
     return null;
   }
 
   const [lng, lat] = feature.geometry.coordinates;
-  const result = {
+  return {
     lat,
     lng,
-    name: feature.place_name || feature.text || safeQuery,
+    name: feature.place_name || feature.text || String(query || "").trim(),
     raw: feature,
   };
+}
 
-  setCache(cacheKey, result);
-  return result;
+export async function geocodePlaceCandidates(query, options = {}) {
+  const features = await fetchGeocode(query, { ...options, limit: options.limit || 5 });
+  return features
+    .filter((feature) => feature?.geometry?.coordinates)
+    .map((feature) => {
+      const [lng, lat] = feature.geometry.coordinates;
+      return {
+        lat,
+        lng,
+        name: feature.place_name || feature.text || String(query || "").trim(),
+        raw: feature,
+      };
+    });
 }

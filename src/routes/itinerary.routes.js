@@ -7,7 +7,7 @@ import { getCachedPlaces, getCuratedPlaces } from "../services/places.js";
 import { sanitizeItinerary, applyCacheEnrichment, applyCuratedRules } from "../services/itinerary.js";
 import { getRagContext } from "../services/knowledge.js";
 import { getSupabaseAdminClient, getSupabaseClient } from "../services/supabase.js";
-import { geocodePlace } from "../services/geocoding.js";
+import { geocodePlace, geocodePlaceCandidates } from "../services/geocoding.js";
 import { getCoverImage } from "../services/coverImage.js";
 
 const router = express.Router();
@@ -84,6 +84,7 @@ const enrichItineraryWithGeo = async (itinerary, destination, options = {}) => {
   let destinationTypes = [];
   let destinationBbox = null;
   let destinationRaw = null;
+  let destinationName = destination || "";
   const collected = [];
 
   try {
@@ -91,6 +92,7 @@ const enrichItineraryWithGeo = async (itinerary, destination, options = {}) => {
       language: resolveLanguage({ requested: lang }),
       country,
       rateKey,
+      types: "place,locality,region,country",
     });
     if (destResult?.lat && destResult?.lng) {
       destinationCenter = { lat: destResult.lat, lng: destResult.lng };
@@ -99,6 +101,7 @@ const enrichItineraryWithGeo = async (itinerary, destination, options = {}) => {
         ? destResult.raw.place_type
         : [];
       destinationBbox = Array.isArray(destResult.raw?.bbox) ? destResult.raw.bbox : null;
+      destinationName = destResult.raw?.text || destResult.name || destinationName;
       const countryCode = destResult.raw?.properties?.country_code;
       if (!country && countryCode) country = countryCode.toUpperCase();
     }
@@ -117,13 +120,22 @@ const enrichItineraryWithGeo = async (itinerary, destination, options = {}) => {
 
       const queries = [
         `${item.title}, ${destination}`,
+        `${item.title}, ${destinationName}`,
         `${item.title}`,
       ];
 
+      const maxKm =
+        destinationTypes.includes("country") ? 800 :
+        destinationTypes.includes("region") ? 250 :
+        destinationTypes.includes("place") || destinationTypes.includes("locality") ? 60 :
+        destinationTypes.includes("address") || destinationTypes.includes("poi") ? 25 :
+        80;
+
       let result = null;
       for (const query of queries) {
+        let candidates = [];
         try {
-          result = await geocodePlace(query, {
+          candidates = await geocodePlaceCandidates(query, {
             language: resolveLanguage({ requested: lang }),
             country,
             rateKey,
@@ -131,26 +143,27 @@ const enrichItineraryWithGeo = async (itinerary, destination, options = {}) => {
               ? `${destinationCenter.lng},${destinationCenter.lat}`
               : undefined,
             bbox: destinationBbox ? destinationBbox.join(",") : undefined,
+            types: "poi,address,place,locality",
+            limit: 5,
           });
         } catch {
-          result = null;
+          candidates = [];
         }
-        if (result?.lat && result?.lng) break;
+        if (!candidates.length) continue;
+
+        const filtered = candidates.filter((candidate) => {
+          if (!destinationCenter) return true;
+          const km = distanceKm(destinationCenter, candidate);
+          return !km || km <= maxKm;
+        });
+
+        if (filtered.length) {
+          result = filtered[0];
+          break;
+        }
       }
 
       if (result?.lat && result?.lng) {
-        if (destinationCenter) {
-          const km = distanceKm(destinationCenter, result);
-          const maxKm =
-            destinationTypes.includes("country") ? 800 :
-            destinationTypes.includes("region") ? 250 :
-            destinationTypes.includes("place") || destinationTypes.includes("locality") ? 60 :
-            destinationTypes.includes("address") || destinationTypes.includes("poi") ? 25 :
-            80;
-          if (km && km > maxKm) {
-            continue;
-          }
-        }
         item.lat = result.lat;
         item.lng = result.lng;
         collected.push({ lat: result.lat, lng: result.lng, ref: item });
